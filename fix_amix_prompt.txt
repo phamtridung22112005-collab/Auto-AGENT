@@ -1,0 +1,100 @@
+Fix 2 rủi ro trong function _exec_concat_timeline ở file videotrans/task/_rate.py (dòng 501-593):
+
+## Rủi ro #2 — adelay chỉ works với stereo (2 kênh)
+Hiện tại: adelay={start_ms}|{start_ms} — nếu file là mono, adelay chỉ delay 1 kênh
+Fix: thêm aformat=channel_layouts=stereo trước adelay
+
+## Rủi ro #3 — amix giới hạn 64 inputs
+Vấn đề: amix mặc định max 64 inputs. Video dài 100+ sub có thể crash.
+Fix: chia valid_segments thành batch <= 50 segment. Mỗi batch chạy amix riêng. Sau đó concat các batch.
+
+Đây là CODE THAY THẾ HOÀN CHỈNH cho function _exec_concat_timeline (dòng 501-593):
+
+```
+def _exec_concat_timeline(self, segments):
+    if not segments:
+        return
+    valid_segments = []
+    for fpath, start_ms in segments:
+        fpath_str = str(fpath)
+        if Path(fpath_str).exists() and Path(fpath_str).stat().st_size > 0:
+            valid_segments.append((fpath_str, int(start_ms)))
+        else:
+            logger.warning(f'[Timeline-Concat] Bo qua file khong ton tai hoac rong: {fpath}')
+    if not valid_segments:
+        logger.error('[Timeline-Concat] Khong co segment hop le nao de ghep')
+        return
+    if len(valid_segments) == 1:
+        fpath, _ = valid_segments[0]
+        if Path(fpath).exists():
+            shutil.copy2(fpath, self.target_audio)
+            logger.debug(f'[Timeline-Concat] Chi 1 segment, copy truc tiep')
+        else:
+            logger.error('[Timeline-Concat] File segment duy nhat khong ton tai')
+        return
+
+    BATCH_SIZE = 50
+    batch_files = []
+
+    for batch_idx in range(0, len(valid_segments), BATCH_SIZE):
+        batch = valid_segments[batch_idx:batch_idx + BATCH_SIZE]
+        batch_output = Path(self.cache_folder, f'final_audio_batch_{batch_idx}.wav').as_posix()
+
+        inputs = []
+        filter_parts = []
+        for idx, (fpath, start_ms) in enumerate(batch):
+            inputs.extend(['-i', fpath])
+            filter_parts.append(f'[{idx}:a]aformat=channel_layouts=stereo,adelay={start_ms}|{start_ms}[a{idx}]')
+
+        mix_inputs = ''.join(f'[a{idx}]' for idx in range(len(batch)))
+        n_inputs = len(batch)
+        filter_parts.append(f'{mix_inputs}amix=inputs={n_inputs}:duration=longest:dropout_transition=0[out]')
+        filter_complex = '; '.join(filter_parts)
+
+        cmd = [
+            '-y', *inputs,
+            '-filter_complex', filter_complex,
+            '-map', '[out]',
+            '-ar', str(self.AUDIO_SAMPLE_RATE),
+            '-ac', str(self.AUDIO_CHANNELS),
+            '-c:a', 'pcm_s16le',
+            '-fflags', '+genpts',
+            batch_output
+        ]
+
+        try:
+            runffmpeg(cmd, force_cpu=True, cmd_dir=self.cache_folder)
+            if not (Path(batch_output).exists() and Path(batch_output).stat().st_size > 100):
+                raise Exception(f'Batch output invalid')
+            batch_files.append(batch_output)
+            logger.debug(f'[Timeline-Concat] Batch {batch_idx} done ({len(batch)} segs)')
+        except Exception as e:
+            logger.error(f'[Timeline-Concat] Batch {batch_idx} failed: {e}')
+            self._fallback_concat(valid_segments)
+            return
+
+    if len(batch_files) == 1:
+        shutil.move(batch_files[0], self.target_audio)
+        logger.debug(f'[Timeline-Concat] Chi 1 batch, copy truc tiep')
+    else:
+        concat_txt = Path(self.cache_folder, 'final_batches_concat.txt').as_posix()
+        tools.create_concat_txt(batch_files, concat_txt=concat_txt)
+        temp_wav = Path(self.cache_folder, 'final_audio_temp.wav').as_posix()
+        cmd = ['-y', '-f', 'concat', '-safe', '0', '-i', concat_txt, '-c:a', 'pcm_s16le', '-fflags', '+genpts', temp_wav]
+        try:
+            runffmpeg(cmd, force_cpu=True, cmd_dir=self.cache_folder)
+            if Path(temp_wav).exists() and Path(temp_wav).stat().st_size > 100:
+                shutil.move(temp_wav, self.target_audio)
+                logger.debug(f'[Timeline-Concat] Multi-batch concat done')
+            else:
+                raise Exception('Multi-batch output invalid')
+        except Exception as e:
+            logger.error(f'[Timeline-Concat] Multi-batch concat failed: {e}')
+            self._fallback_concat(valid_segments)
+```
+
+QUAN TRỌNG:
+1. Chỉ thay thế function _exec_concat_timeline. Các function khác GIỮ NGUYÊN.
+2. Giữ lại _fallback_concat function phía dưới y nguyên (dòng 595-609).
+3. Đọc toàn bộ file trước khi sửa để tìm đúng dòng.
+4. KHÔNG xóa import, KHÔNG xóa class, KHÔNG xóa các function khác.

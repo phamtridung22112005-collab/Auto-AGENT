@@ -1,0 +1,12 @@
+File C:\Users\Dung\1 LAM TOOL\Tool Voice\pyvideotrans-main\videotrans\task\_rate.py bị lỗi import không tìm thấy module/name. Lỗi cụ thể:
+
+1. `from videotrans.configure.config import (ROOT_DIR, TEMP_DIR, logger, transobj)` — file C:\Users\Dung\1 LAM TOOL\Tool Voice\pyvideotrans-main\videotrans\configure\config.py KHÔNG có `transobj`, `ROOT_DIR`, `TEMP_DIR`. Chỉ có `logger`.
+
+Cần tìm các name này ở đâu trong project và sửa import cho đúng. Dùng `grep -r "transobj\|ROOT_DIR\|TEMP_DIR" --include="*.py" /c/Users/Dung/1\ LAM\ TOOL/Tool\ Voice/pyvideotrans-main/videotrans/` để tìm nơi định nghĩa thật sự.
+
+Sau khi fix import xong, chạy `uv run python -c "from videotrans.task._rate import SpeedRate"` để kiểm tra lỗi còn không.
+
+QUAN TRỌNG: KHÔNG được:
+- Xóa function _exec_concat_timeline và _fallback_concat 
+- Thay đổi logic của các function đó
+- Chỉ sửa import lines ở đầu file

@@ -1,0 +1,11 @@
+{
+  "file_path": "C:/Users/Dung/Downloads/0609 (3)(1)/0609 (3)(1).mp4",
+  "source_lang": "zh",
+  "target_lang": "vi",
+  "voice_name": "HoaiMy(Female/VN)",
+  "tts_type": 0,
+  "whisper_model": "medium",
+  "bgm_volume_percent": 150,
+  "tts_volume_percent": 80,
+  "initial_prompt_vi": "Bạn là chuyên gia lồng tiếng phim. Khi dịch sang tiếng Việt, giữ nguyên sắc thái nhân vật, dùng từ ngữ tự nhiên. Ngắt câu bằng dấu phẩy ở khoảng nghỉ, dùng dấu ba chấm trước từ cần nhấn mạnh."
+}
