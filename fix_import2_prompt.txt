@@ -1,0 +1,17 @@
+File C:\Users\Dung\1 LAM TOOL\Tool Voice\pyvideotrans-main\videotrans\task\_rate.py có nhiều lỗi import. Các lỗi hiện tại:
+
+1. `from videotrans.configure._tamplate import (INSTALL_RUBBERBAND_TIPS, HAS_RUBBERBAND)` — ModuleNotFoundError
+2. Có thể còn lỗi khác sau khi fix cái này
+
+Cách fix: 
+- Tìm các module/class thật sự tồn tại trong project
+- Dùng: find /c/Users/Dung/1\ LAM\ TOOL/Tool\ Voice/pyvideotrans-main/videotrans/ -name "*.py" | xargs grep -l "INSTALL_RUBBERBAND_TIPS\|HAS_RUBBERBAND\|_tamplate" 2>/dev/null
+
+Sửa import trong _rate.py cho đúng.
+Sau đó chạy: uv run python -c "from videotrans.task._rate import SpeedRate; print('IMPORT OK')"
+Nếu còn lỗi import khác, fix tiếp cho đến khi OK.
+
+KHÔNG được:
+- Xóa function _exec_concat_timeline và _fallback_concat
+- Thay đổi logic
+- Chỉ sửa import lines

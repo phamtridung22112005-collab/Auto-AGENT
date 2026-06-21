@@ -1,0 +1,13 @@
+{
+  "file_path": "tmp/FoUrHWnE1hE.mp4",
+  "source_lang": "zh",
+  "target_lang": "vi",
+  "voice_name": "HoaiMy(Female/VN)",
+  "tts_type": 0,
+  "whisper_model": "medium",
+  "bgm_volume_percent": 150,
+  "tts_volume_percent": 80,
+  "voice_autorate": true,
+  "video_autorate": false,
+  "max_speed": 100
+}
